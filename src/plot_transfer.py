@@ -21,8 +21,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--vgs-step", type=float, required=True, help="VGS step in V (> 0)")
     parser.add_argument(
         "--out",
-        default="outputs/transfer_curve.png",
-        help="Output PNG path (default: outputs/transfer_curve.png)",
+        default="outputs/lab05/transfer_curve.png",
+        help="Output PNG path (default: outputs/lab05/transfer_curve.png)",
     )
     parser.add_argument("--no-show", action="store_true", help="Do not open plot window")
     return parser.parse_args()

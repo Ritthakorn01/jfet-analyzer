@@ -79,7 +79,7 @@ python src/analyze_bias.py --vdd 6 --rd 2 --rs 1 --idss 8 --vp -4
 ```
 
 ### ผลลัพธ์ย่อ (จากการรันจริง)
-- Transfer: ได้ตารางค่าตั้งแต่ `VGS=-4` ถึง `0` และค่า `VGS=0 -> 8 mA`, `VGS=-2 -> 2 mA` ตรงตามคำนวณมือ; บันทึกกราฟที่ `outputs/transfer_curve.png`
+- Transfer: ได้ตารางค่าตั้งแต่ `VGS=-4` ถึง `0` และค่า `VGS=0 -> 8 mA`, `VGS=-2 -> 2 mA` ตรงตามคำนวณมือ; บันทึกกราฟที่ `outputs/lab05/transfer_curve.png`
 - Self-bias (VDD=15V): ได้ `IDQ=2 mA, VGSQ=-2 V, VDSQ=9 V, Status=Valid`
 - Self-bias (VDD=6V): ได้ `IDQ=2 mA, VGSQ=-2 V, VDSQ=0 V, Status=Warning (Model not applicable)`
 
