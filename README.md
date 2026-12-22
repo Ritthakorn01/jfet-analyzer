@@ -1,119 +1,88 @@
-# JFET Analyzer (Lab 5)
+# FET Analyzer (Lab 5 + Lab 06)
 
-โปรเจกต์ Python สำหรับวิเคราะห์ **N-channel JFET (DC)** ตามโจทย์ Lab 5:
-- คำนวณและพล็อต **Transfer Characteristic** (`I_D` vs `V_GS`) ด้วยสมการ Shockley
-- คำนวณ **Self-Bias Q-point** (`I_DQ, V_GSQ, V_D, V_S, V_DS`) ด้วยวิธี **Bisection**
-- ตรวจ validation และแสดง warning เมื่อผลลัพธ์อยู่นอกช่วงที่โมเดลใช้ได้
+โปรเจกต์นี้พัฒนาต่อจาก Lab 5 (JFET) เป็น **Lab 06: FET Bias & Q-Point Analyzer**  
+รองรับ N-channel **JFET / d-MOSFET / e-MOSFET** และวงจรไบอัส **EE01–EE09** พร้อม Web UI สำหรับคำนวณ Q-point และแสดงกราฟ
 
-> ขอบเขต: N-channel JFET, DC analysis เท่านั้น (ไม่รวม GUI/MOSFET/AC/SPICE)
+## ความสามารถ (Lab 06)
+- เลือกชนิด FET: `JFET`, `d-MOSFET`, `e-MOSFET`
+- เลือกวงจรไบอัส: `Fixed`, `Self`, `Voltage Divider`, `Drain-to-Gate Feedback`
+- รองรับเคสอ้างอิง `EE01–EE09`
+- คำนวณ `IDQ, VGSQ, VDSQ, VG, VS, VD` พร้อมสถานะ (`Valid/Cutoff/Warning/...`)
+- กราฟ: `Transfer Characteristic + Bias Line` และ `DC Drain Load Line + Q-point`
+- ปรับพารามิเตอร์แล้วคำนวณใหม่ได้ทันที (ผลอิง input ปัจจุบัน)
 
 ## โครงสร้างโปรเจกต์
 ```text
 jfet-analyzer/
-├── README.md
-├── .gitignore
+├── app.py                 # Flask web app (Lab 06)
+├── templates/
+│   └── index.html         # Web UI
 ├── src/
-│   ├── jfet_model.py      # Transfer model + validation + ตารางข้อมูล
-│   ├── plot_transfer.py   # CLI สำหรับคำนวณ/พล็อตกราฟ Transfer
-│   ├── self_bias.py       # Self-bias solver (bisection) + saturation check
-│   └── analyze_bias.py    # CLI สำหรับคำนวณ Q-point
+│   ├── fet_analyzer.py    # Engine คำนวณ FET bias/Q-point (EE01-EE09)
+│   ├── jfet_model.py      # Lab 5 transfer model
+│   ├── plot_transfer.py   # Lab 5 CLI transfer
+│   ├── self_bias.py       # Lab 5 self-bias solver
+│   └── analyze_bias.py    # Lab 5 CLI self-bias
 ├── docs/
-│   ├── ideas.md           # Step 1-2: ไอเดียก่อน AI + AI review
-│   ├── design.md          # Step 3-4: requirements + data flow + approval
-│   └── validation.md      # Step 7: manual comparison / test cases
-└── outputs/
-    └── transfer_curve.png # กราฟตัวอย่างที่สร้างจากโปรแกรม
+│   ├── ideas.md
+│   ├── design.md
+│   └── validation.md
+├── outputs/
+│   └── transfer_curve.png
+└── README.md
 ```
 
 ## Requirements
-- Python 3.10+ (แนะนำ)
-- `matplotlib` (สำหรับพล็อตกราฟ)
+- Python 3.10+
+- `flask` (สำหรับเว็บ Lab 06)
+- `matplotlib` (สำหรับสคริปต์กราฟ Lab 5)
 
-ตรวจสอบ:
+ติดตั้ง:
 ```bash
-python --version
-python -c "import matplotlib; print(matplotlib.__version__)"
+python -m pip install flask matplotlib
 ```
 
-ติดตั้ง matplotlib (ถ้ายังไม่มี):
+## วิธีรัน Lab 06 (Web App)
+1. เปิด terminal ที่โฟลเดอร์โปรเจกต์
 ```bash
-python -m pip install matplotlib
+cd C:\Users\B6807153\Documents\jfet-analyzer
 ```
 
-## วิธีรัน
+2. รัน Flask app
+```bash
+python app.py
+```
 
-### 1) Transfer Characteristic (Step 5)
-ตัวอย่างตามใบงาน (`IDSS=8 mA, VP=-4 V`, สวีป `VGS` จาก -4 ถึง 0):
+3. เปิดเว็บเบราว์เซอร์ไปที่
+```text
+http://127.0.0.1:5000
+```
 
+4. เลือกเคส `EE01–EE09` หรือเลือก FET/Bias เอง ปรับพารามิเตอร์ แล้วกด **คำนวณ Q-point และวาดกราฟ**
+
+## ตัวอย่างเคสอ้างอิง (Lab 06)
+- EE02 JFET Self-Bias: `VDD=15, RD=2, RS=1, IDSS=8, VP=-4` → `IDQ=2 mA, VGSQ=-2 V, VDSQ=9 V` (Valid)
+- EE03 JFET Voltage Divider: `VDD=15, RD=1, RS=1, IDSS=8, VP=-4, R1=400, R2=100`
+- EE04 d-MOSFET Fixed: `VDD=15, RD=0.5, RS=0, IDSS=8, VP=-4, VG=+1`
+- EE06 d-MOSFET Voltage Divider: `VDD=15, RD=0.5, RS=0.2, IDSS=8, VP=-4, R1=400, R2=100`
+- EE07 e-MOSFET Fixed: `VDD=15, RD=2, RS=0, VT=2, K=1, VG=+4`
+- EE08 e-MOSFET Divider: `VDD=15, RD=2, RS=0.5, VT=2, K=0.5, R1=200, R2=100`
+- EE09 e-MOSFET Drain Feedback: `VDD=12, RD=2, RS=0, VT=2, K=1`
+
+## วิธีรัน Lab 5 (CLI เดิม)
+Transfer curve:
 ```bash
 python src/plot_transfer.py --idss 8 --vp -4 --vgs-start -4 --vgs-stop 0 --vgs-step 0.5 --no-show
 ```
 
-ผลลัพธ์ที่ได้:
-- แสดงตาราง `VGS (V), ID (mA), Status`
-- บันทึกกราฟที่ `outputs/transfer_curve.png`
-
-ตัวอย่างผลลัพธ์ (ย่อ):
-```text
-JFET Transfer Characteristic (N-channel, Shockley model)
-Input: IDSS=8.0 mA, VP=-4.0 V
-VGS sweep: -4.0 V to 0.0 V, step 0.5 V
-
-VGS (V)      ID (mA)      Status
-     -4               0   Valid
-   -3.5           0.125   Valid
-     -2               2   Valid
-      0               8   Valid
-
-Saved plot: outputs\transfer_curve.png
-```
-
-### 2) Self-Bias Q-Point (Step 6)
-กรณีปกติ (ตามใบงาน):
+Self-bias Q-point:
 ```bash
 python src/analyze_bias.py --vdd 15 --rd 2 --rs 1 --idss 8 --vp -4
-```
-
-ตัวอย่างผลลัพธ์:
-```text
-JFET Self-Bias Analysis (N-channel, Shockley + Bisection)
-Input: VDD=15.0 V, RD=2.0 kΩ, RS=1.0 kΩ, IDSS=8.0 mA, VP=-4.0 V
-
-IDQ  = 2 mA
-VGSQ = -2 V
-VS   = 2 V
-VD   = 11 V
-VDSQ = 9 V
-Status: Valid
-Note: Saturation check passed: VDS >= VGS-VP (2 V)
-```
-
-กรณีเตือน (ลด `VDD` เป็น 6 V):
-```bash
 python src/analyze_bias.py --vdd 6 --rd 2 --rs 1 --idss 8 --vp -4
 ```
 
-ตัวอย่างผลลัพธ์:
-```text
-IDQ  = 2 mA
-VGSQ = -2 V
-VS   = 2 V
-VD   = 2 V
-VDSQ = 0 V
-Status: Warning (Model not applicable)
-Note: VDS=0 V < VGS-VP=2 V; not in saturation region, Shockley Q-point is not reliable
-```
-
-## สมการ/เงื่อนไขที่ใช้
-- Shockley: `I_D = I_DSS * (1 - V_GS/V_P)^2` สำหรับ `V_P <= V_GS <= 0`
-- Cutoff: `V_GS <= V_P` => `I_D ≈ 0`
-- Self-bias: `V_G = 0`, `V_S = I_D*R_S`, `V_GS = -I_D*R_S`, `V_D = V_DD - I_D*R_D`, `V_DS = V_DD - I_D*(R_D+R_S)`
-- เลือก physical root เฉพาะช่วง `V_P <= V_GS <= 0`
-- ตรวจ saturation: `V_DS >= V_GS - V_P` (ถ้าไม่ผ่านให้ Warning)
-
-## หมายเหตุเรื่องหน่วย
-- รับเข้า/แสดงผลเป็น `mA, kΩ, V`
-- ภายในโปรแกรมแปลงเป็น SI (`A, Ω, V`) ก่อนคำนวณ แล้วแปลงกลับมาแสดงผล
-
-## Validation
-ดูรายละเอียดการตรวจสอบและการคำนวณมือใน `docs/validation.md` (มีกรณี J1, J3, J4, J5 และอธิบายการเลือก physical root)
+## หมายเหตุทางวิศวกรรม
+- JFET/d-MOSFET ใช้ Shockley: `ID = IDSS*(1-VGS/VP)^2`
+- e-MOSFET ใช้ square-law: `ID = K*(VGS-VT)^2` (เมื่อ `VGS>VT`, มิฉะนั้น Cutoff)
+- ระบบเลือกเฉพาะคำตอบที่อยู่ในช่วงฟิสิกส์ (physical root) และตรวจเงื่อนไข operating region
+- ถ้าเงื่อนไขไม่ผ่าน จะขึ้น Warning/Invalid แทนการยืนยันผลผิดว่าใช้งานได้

@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab 06 - FET Bias & Q-Point Analyzer</title>
+  <style>
+    :root{--bg:#f4f8fb;--ink:#17344b;--navy:#103658;--teal:#0b7a72;--line:#d4e2ea;--muted:#56707f;--warn:#a84f1f;--ok:#1f7a4a;--card:#fff}
+    *{box-sizing:border-box} body{margin:0;font:15px/1.6 Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+    header{background:var(--navy);color:#fff;padding:18px 20px;border-bottom:4px solid #27ac9c}
+    header h1{margin:0;font-size:1.6rem} header p{margin:4px 0 0;color:#d7ecea}
+    .wrap{max-width:1400px;margin:0 auto;padding:16px}
+    .grid{display:grid;grid-template-columns:380px 1fr;gap:16px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+    h2{margin:0 0 10px;font-size:1.05rem;color:var(--navy)}
+    h3{margin:10px 0 8px;font-size:.95rem;color:var(--navy)}
+    label{display:block;font-size:.82rem;color:var(--muted);margin:8px 0 3px}
+    select,input{width:100%;padding:8px 9px;border:1px solid #bfd2dd;border-radius:6px;font:inherit}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .btn{margin-top:12px;width:100%;padding:10px 12px;border:0;border-radius:8px;background:var(--teal);color:#fff;font-weight:700;cursor:pointer}
+    .btn:hover{filter:brightness(.95)}
+    .muted{color:var(--muted);font-size:.85rem}
+    .results{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:10px}
+    .metric{background:#f7fafc;border:1px solid var(--line);border-radius:8px;padding:8px}
+    .metric .k{font-size:.75rem;color:var(--muted)} .metric .v{font-size:1.1rem;font-weight:700;color:var(--navy)}
+    .status{padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#f7fafc;margin:8px 0}
+    .status.ok{border-color:#bfe0ca;background:#f1fbf5;color:#1e6a41}
+    .status.warn{border-color:#f0cfb4;background:#fff8f2;color:#8a451a}
+    .status.bad{border-color:#efc2c2;background:#fff6f6;color:#8f2d2d}
+    .eq{white-space:pre-wrap;background:#f7fafc;border:1px solid var(--line);border-radius:8px;padding:10px;font-family:Consolas,monospace;font-size:.85rem}
+    .plots{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    canvas{width:100%;height:360px;border:1px solid var(--line);border-radius:8px;background:#fff}
+    .small{font-size:.8rem;color:var(--muted)}
+    .hidden{display:none !important}
+    .tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#eaf4f3;color:#0b6d66;font-size:.75rem;margin-left:6px}
+    @media (max-width:1100px){.grid{grid-template-columns:1fr}.results{grid-template-columns:repeat(3,minmax(0,1fr))}.plots{grid-template-columns:1fr}}
+    @media (max-width:700px){.results{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header>
+  <h1>FET Bias & Q-Point Analyzer <span class="tag">Lab 06</span></h1>
+  <p>Interactive DC analysis for N-channel JFET / d-MOSFET / e-MOSFET (EE01–EE09)</p>
+</header>
+<div class="wrap">
+  <div class="grid">
+    <div class="card">
+      <h2>1) เลือกเคสและพารามิเตอร์</h2>
+      <label>กรณีอ้างอิง (EE01–EE09)</label>
+      <select id="case_id">
+        <option value="EE01">EE01 — JFET Fixed Bias</option>
+        <option value="EE02" selected>EE02 — JFET Self-Bias</option>
+        <option value="EE03">EE03 — JFET Voltage Divider</option>
+        <option value="EE04">EE04 — d-MOSFET Fixed Bias</option>
+        <option value="EE05">EE05 — d-MOSFET Self-Bias</option>
+        <option value="EE06">EE06 — d-MOSFET Voltage Divider</option>
+        <option value="EE07">EE07 — e-MOSFET Fixed Bias</option>
+        <option value="EE08">EE08 — e-MOSFET Voltage Divider</option>
+        <option value="EE09">EE09 — e-MOSFET Drain Feedback</option>
+      </select>
+
+      <div class="row">
+        <div>
+          <label>ชนิด FET</label>
+          <select id="device">
+            <option value="jfet">JFET (N-channel)</option>
+            <option value="dmosfet">d-MOSFET (N-channel)</option>
+            <option value="emosfet">e-MOSFET (N-channel)</option>
+          </select>
+        </div>
+        <div>
+          <label>วิธี Bias</label>
+          <select id="bias_method">
+            <option value="fixed">Fixed Bias</option>
+            <option value="self">Self-Bias</option>
+            <option value="voltage_divider">Voltage Divider</option>
+            <option value="feedback_drain_gate">Drain-to-Gate Feedback</option>
+          </select>
+        </div>
+      </div>
+
+      <h3>พารามิเตอร์วงจร</h3>
+      <div class="row">
+        <div><label>VDD (V)</label><input id="vdd_v" type="number" step="any" value="15"></div>
+        <div><label>RD (kΩ)</label><input id="rd_kohm" type="number" step="any" value="2"></div>
+        <div><label>RS (kΩ)</label><input id="rs_kohm" type="number" step="any" value="1"></div>
+        <div id="rg_wrap"><label>RG (kΩ) (อ้างอิง)</label><input id="rg_kohm" type="number" step="any" value="1000"></div>
+        <div id="r1_wrap" class="hidden"><label>R1 (kΩ)</label><input id="r1_kohm" type="number" step="any" value="400"></div>
+        <div id="r2_wrap" class="hidden"><label>R2 (kΩ)</label><input id="r2_kohm" type="number" step="any" value="100"></div>
+        <div id="vg_wrap" class="hidden"><label>VG / VGG (V)</label><input id="vg_v" type="number" step="any" value="0"></div>
+      </div>
+
+      <h3>พารามิเตอร์อุปกรณ์</h3>
+      <div class="row" id="shockley_params">
+        <div><label>IDSS (mA)</label><input id="idss_ma" type="number" step="any" value="8"></div>
+        <div><label>VP = VGS(off) (V, ลบ)</label><input id="vp_v" type="number" step="any" value="-4"></div>
+      </div>
+      <div class="row hidden" id="emos_params">
+        <div><label>VT (V)</label><input id="vt_v" type="number" step="any" value="2"></div>
+        <div><label>K (mA/V²)</label><input id="k_mav2" type="number" step="any" value="1"></div>
+      </div>
+
+      <button class="btn" id="calcBtn">คำนวณ Q-point และวาดกราฟ</button>
+      <p class="muted" style="margin-top:10px">หมายเหตุ: หน่วยที่ใช้คือ V, kΩ, mA, mA/V². ระบบคำนวณภายในเป็น SI แล้วแสดงผลกลับเป็นหน่วยเหล่านี้.</p>
+    </div>
+
+    <div class="card">
+      <h2>2) ผลลัพธ์ Q-point และสถานะ</h2>
+      <div class="results">
+        <div class="metric"><div class="k">IDQ</div><div class="v" id="m_idq">-</div><div class="k">mA</div></div>
+        <div class="metric"><div class="k">VGSQ</div><div class="v" id="m_vgsq">-</div><div class="k">V</div></div>
+        <div class="metric"><div class="k">VDSQ</div><div class="v" id="m_vdsq">-</div><div class="k">V</div></div>
+        <div class="metric"><div class="k">VG</div><div class="v" id="m_vg">-</div><div class="k">V</div></div>
+        <div class="metric"><div class="k">VS</div><div class="v" id="m_vs">-</div><div class="k">V</div></div>
+        <div class="metric"><div class="k">VD</div><div class="v" id="m_vd">-</div><div class="k">V</div></div>
+      </div>
+      <div id="statusBox" class="status">กดคำนวณเพื่อแสดงผล</div>
+      <h3>สมการ/การตีความ</h3>
+      <div id="equations" class="eq">-</div>
+
+      <h3 style="margin-top:14px">กราฟทางวิศวกรรม</h3>
+      <div class="plots">
+        <div>
+          <div class="small">A) Transfer Characteristic + Bias Line (จุดตัด = Q)</div>
+          <canvas id="transferCanvas" width="700" height="420"></canvas>
+        </div>
+        <div>
+          <div class="small">B) DC Drain Load Line + Q (บนแกน VDS-ID)</div>
+          <canvas id="loadCanvas" width="700" height="420"></canvas>
+        </div>
+      </div>
+      <p class="small" style="margin-top:8px">กราฟ A ใช้หา <code>(VGSQ, IDQ)</code> จากจุดตัดสมการอุปกรณ์กับสมการไบอัส. กราฟ B ใช้ตรวจ <code>(VDSQ, IDQ)</code> บนเส้นโหลด DC ของวงจร.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULTS = {{ defaults | tojson }};
+const EE_CASES = {{ ee_cases | tojson }};
+
+function $(id){ return document.getElementById(id); }
+function val(id){ return parseFloat($(id).value); }
+function setVal(id,v){ $(id).value = v; }
+function show(id, on){ $(id).classList.toggle('hidden', !on); }
+
+function syncVisibility(){
+  const device = $('device').value;
+  const bias = $('bias_method').value;
+  show('shockley_params', device === 'jfet' || device === 'dmosfet');
+  show('emos_params', device === 'emosfet');
+  show('vg_wrap', bias === 'fixed');
+  show('r1_wrap', bias === 'voltage_divider');
+  show('r2_wrap', bias === 'voltage_divider');
+  // RG is informational in most cases; keep visible
+}
+
+function applyCase(caseId){
+  const d = DEFAULTS[caseId];
+  if(!d) return;
+  $('case_id').value = caseId;
+  $('device').value = d.device;
+  $('bias_method').value = d.bias_method;
+  setVal('vdd_v', d.vdd_v); setVal('rd_kohm', d.rd_kohm); setVal('rs_kohm', d.rs_kohm);
+  setVal('rg_kohm', d.rg_kohm); setVal('vg_v', d.vg_v);
+  setVal('r1_kohm', d.r1_kohm); setVal('r2_kohm', d.r2_kohm);
+  setVal('idss_ma', d.idss_ma); setVal('vp_v', d.vp_v);
+  setVal('vt_v', d.vt_v); setVal('k_mav2', d.k_mav2);
+  syncVisibility();
+}
+
+function currentPayload(){
+  return {
+    case_id: $('case_id').value,
+    device: $('device').value,
+    bias_method: $('bias_method').value,
+    vdd_v: val('vdd_v'), rd_kohm: val('rd_kohm'), rs_kohm: val('rs_kohm'),
+    rg_kohm: val('rg_kohm'), vg_v: val('vg_v'),
+    r1_kohm: val('r1_kohm'), r2_kohm: val('r2_kohm'),
+    idss_ma: val('idss_ma'), vp_v: val('vp_v'),
+    vt_v: val('vt_v'), k_mav2: val('k_mav2')
+  };
+}
+
+function fmt(v, digits=4){
+  if(v === null || v === undefined || Number.isNaN(v)) return '-';
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '-';
+  return parseFloat(n.toFixed(digits)).toString();
+}
+
+function setStatus(status, msg){
+  const box = $('statusBox');
+  box.className = 'status ' + (status === 'Valid' ? 'ok' : (status === 'Cutoff' || status.includes('Warning') || status.includes('Invalid') || status.includes('No physical') ? (status==='Cutoff' || status.includes('Warning') ? 'warn':'bad') : 'bad'));
+  box.textContent = status + ' — ' + msg;
+}
+
+function clearCanvas(canvas){
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  return ctx;
+}
+
+function drawAxes(ctx, W,H, pad, xMin,xMax,yMin,yMax, xLabel,yLabel, title){
+  ctx.save();
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,W,H);
+  const x0=pad.l, y0=H-pad.b, x1=W-pad.r, y1=pad.t;
+  const pw=x1-x0, ph=y0-y1;
+  const xPix = x => x0 + (x-xMin)/(xMax-xMin||1)*pw;
+  const yPix = y => y0 - (y-yMin)/(yMax-yMin||1)*ph;
+  // grid
+  ctx.strokeStyle='#e6eef3'; ctx.lineWidth=1;
+  for(let i=0;i<=5;i++){
+    const gx=x0+pw*i/5, gy=y0-ph*i/5;
+    ctx.beginPath(); ctx.moveTo(gx,y0); ctx.lineTo(gx,y1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0,gy); ctx.lineTo(x1,gy); ctx.stroke();
+  }
+  // axes
+  ctx.strokeStyle='#6f8a99'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0,y1); ctx.stroke();
+  // ticks
+  ctx.fillStyle='#56707f'; ctx.font='12px Tahoma'; ctx.textAlign='center';
+  for(let i=0;i<=5;i++){
+    const xv=xMin+(xMax-xMin)*i/5; const gx=x0+pw*i/5;
+    ctx.fillText(fmt(xv,2), gx, y0+18);
+  }
+  ctx.textAlign='right';
+  for(let i=0;i<=5;i++){
+    const yv=yMin+(yMax-yMin)*i/5; const gy=y0-ph*i/5;
+    ctx.fillText(fmt(yv,2), x0-6, gy+4);
+  }
+  ctx.fillStyle='#103658'; ctx.font='bold 13px Tahoma'; ctx.textAlign='center';
+  ctx.fillText(xLabel, x0+pw/2, H-6);
+  ctx.save(); ctx.translate(14, y1+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText(yLabel,0,0); ctx.restore();
+  ctx.fillStyle='#103658'; ctx.font='bold 14px Tahoma'; ctx.fillText(title, x0+pw/2, 18);
+  ctx.restore();
+  return {xPix,yPix,x0,y0,x1,y1};
+}
+
+function drawLine(ctx, map, pts, xKey, yKey, color, width, dash){
+  if(!pts || pts.length<2) return;
+  ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=width||2; ctx.setLineDash(dash||[]);
+  ctx.beginPath();
+  pts.forEach((p,i)=>{ const x=map.xPix(p[xKey]); const y=map.yPix(p[yKey]); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+  ctx.stroke(); ctx.restore();
+}
+
+function drawPoint(ctx,map,x,y,color,label){
+  const px=map.xPix(x), py=map.yPix(y);
+  ctx.save();
+  ctx.fillStyle=color; ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(px,py,5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle=color; ctx.font='bold 12px Tahoma'; ctx.textAlign='left';
+  ctx.fillText(label, px+8, py-8);
+  ctx.restore();
+}
+
+function drawLegend(ctx, items){
+  ctx.save(); ctx.font='12px Tahoma';
+  let x=60, y=36;
+  items.forEach(it=>{
+    ctx.strokeStyle=it.color; ctx.lineWidth=3; ctx.setLineDash(it.dash||[]);
+    ctx.beginPath(); ctx.moveTo(x,y-4); ctx.lineTo(x+22,y-4); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#38586a'; ctx.textAlign='left'; ctx.fillText(it.label, x+28, y);
+    x += ctx.measureText(it.label).width + 60;
+  });
+  ctx.restore();
+}
+
+function renderTransfer(result){
+  const c = $('transferCanvas'); const ctx = clearCanvas(c);
+  const W=c.width,H=c.height,pad={l:58,r:20,t:30,b:45};
+  const curve = result.transfer_curve || [];
+  const bias = (result.bias_line || []).filter(p=>Number.isFinite(p.id) && Number.isFinite(p.vgs));
+  const q = result.q_transfer;
+  let xs = curve.map(p=>p.vgs).concat(bias.map(p=>p.vgs));
+  let ys = curve.map(p=>p.id).concat(bias.map(p=>p.id));
+  if(q){ xs.push(q.vgs); ys.push(q.id); }
+  if(xs.length===0){ xs=[-5,0]; ys=[0,10]; }
+  let xMin=Math.min(...xs), xMax=Math.max(...xs);
+  let yMin=0, yMax=Math.max(...ys,1);
+  if(xMax-xMin < 1){ xMin-=1; xMax+=1; }
+  yMax = yMax*1.15;
+  const map = drawAxes(ctx,W,H,pad,xMin,xMax,yMin,yMax,'VGS (V)','ID (mA)','Transfer Characteristic + Bias Line');
+  drawLine(ctx,map,curve,'vgs','id','#0a7b83',2.5,[]);
+  drawLine(ctx,map,bias,'vgs','id','#c96d2b',2.5,[7,5]);
+  if(q && Number.isFinite(q.vgs) && Number.isFinite(q.id)) drawPoint(ctx,map,q.vgs,q.id,'#103658',`Q (${fmt(q.vgs,3)} V, ${fmt(q.id,3)} mA)`);
+  drawLegend(ctx,[{label:'Transfer curve',color:'#0a7b83'},{label:'Bias line/relation',color:'#c96d2b',dash:[7,5]}]);
+}
+
+function renderLoad(result){
+  const c = $('loadCanvas'); const ctx = clearCanvas(c);
+  const W=c.width,H=c.height,pad={l:58,r:20,t:30,b:45};
+  const line = result.load_line || [];
+  const q = result.q_load;
+  let xs = line.map(p=>p.vds); let ys = line.map(p=>p.id);
+  if(q){ xs.push(q.vds); ys.push(q.id); }
+  if(xs.length===0){ xs=[0,10]; ys=[0,10]; }
+  let xMin=0, xMax=Math.max(...xs,1);
+  let yMin=0, yMax=Math.max(...ys,1)*1.15;
+  const map = drawAxes(ctx,W,H,pad,xMin,xMax,yMin,yMax,'VDS (V)','ID (mA)','DC Drain Load Line + Q');
+  drawLine(ctx,map,line,'vds','id','#4a6fb3',2.8,[]);
+  if(q && Number.isFinite(q.vds) && Number.isFinite(q.id)) drawPoint(ctx,map,q.vds,q.id,'#103658',`Q (${fmt(q.vds,3)} V, ${fmt(q.id,3)} mA)`);
+  drawLegend(ctx,[{label:'DC load line',color:'#4a6fb3'}]);
+}
+
+async function calculate(){
+  const payload = currentPayload();
+  $('calcBtn').disabled = true; $('calcBtn').textContent = 'กำลังคำนวณ...';
+  try{
+    const res = await fetch('/api/analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const data = await res.json();
+    $('m_idq').textContent = fmt(data.idq_ma);
+    $('m_vgsq').textContent = fmt(data.vgsq_v);
+    $('m_vdsq').textContent = fmt(data.vdsq_v);
+    $('m_vg').textContent = fmt(data.vg_v);
+    $('m_vs').textContent = fmt(data.vs_v);
+    $('m_vd').textContent = fmt(data.vd_v);
+    setStatus(data.status || 'Error', data.message || '');
+    const eq = (data.equations || []).join('\n');
+    const warn = (data.warnings && data.warnings.length) ? ('\nWarnings:\n- ' + data.warnings.join('\n- ')) : '';
+    $('equations').textContent = (eq || '-') + warn;
+    renderTransfer(data);
+    renderLoad(data);
+  } catch(err){
+    setStatus('Error', String(err));
+  } finally {
+    $('calcBtn').disabled = false; $('calcBtn').textContent = 'คำนวณ Q-point และวาดกราฟ';
+  }
+}
+
+$('case_id').addEventListener('change', e => { applyCase(e.target.value); calculate(); });
+$('device').addEventListener('change', ()=>{ 
+  // auto-adjust bias choices to sensible default
+  const dev=$('device').value; const bias=$('bias_method').value;
+  if(dev==='emosfet' && bias==='self') $('bias_method').value='voltage_divider';
+  syncVisibility();
+});
+$('bias_method').addEventListener('change', syncVisibility);
+$('calcBtn').addEventListener('click', calculate);
+
+applyCase('EE02');
+calculate();
+</script>
+</body>
+</html>
